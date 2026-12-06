@@ -1,0 +1,29 @@
+# compilação (cada um gera com compilar.bat)
+build/
+dist/
+
+# servidor: binário baixado pelo scripts/baixar-mediamtx.ps1 e arquivos gerados por ele
+servidor/mediamtx.exe
+servidor/LICENSE
+servidor/*.key
+servidor/*.crt
+servidor/*.log
+
+# LaTeX
+artigo/*.aux
+artigo/*.bbl
+artigo/*.blg
+artigo/*.log
+artigo/*.out
+artigo/*.toc
+artigo/*.synctex.gz
+artigo/*.fdb_latexmk
+artigo/*.fls
+artigo/artigo.pdf
+
+# editores / sistema
+.vs/
+.vscode/
+*.user
+Thumbs.db
+desktop.ini

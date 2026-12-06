@@ -1,0 +1,37 @@
+@startuml
+title EduStream - Sequencia de uma aula
+
+actor Professor
+participant "edustream-tx" as TX
+participant "MediaMTX" as S
+participant "edustream-rx" as RX
+actor Aluno
+
+Professor -> TX : abre o transmissor
+TX -> S : ANNOUNCE (SDP com H.264 e Opus)
+TX -> S : SETUP (video, audio)
+TX -> S : RECORD
+loop durante a aula
+  TX -> S : pacotes RTP (video + audio)
+end
+
+Aluno -> RX : abre o receptor com o IP
+RX -> S : DESCRIBE
+S --> RX : SDP
+RX -> S : SETUP (video, audio)
+RX -> S : PLAY
+loop durante a aula
+  S -> RX : pacotes RTP
+  RX -> RX : jitter buffer -> decodifica -> mostra
+end
+
+Professor -> TX : tecla q
+TX -> S : TEARDOWN
+S --> RX : fim do fluxo (EOS) ou 5 s sem frames
+RX -> RX : "Sem transmissao", recria o pipeline
+
+loop até o professor voltar (a cada 3 s)
+  RX -> S : DESCRIBE
+  S --> RX : 404 Not Found
+end
+@enduml

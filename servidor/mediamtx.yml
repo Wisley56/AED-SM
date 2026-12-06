@@ -1,0 +1,23 @@
+# Configuração do MediaMTX para o EduStream.
+# Só deixamos o RTSP ligado, que é o protocolo usado pelo transmissor e pelo receptor.
+# O que não está aqui fica com o valor padrão do MediaMTX.
+
+logLevel: info
+
+# RTSP na porta padrão 8554 (controle via TCP; mídia em RTP/UDP ou intercalada no TCP)
+rtsp: yes
+rtspAddress: :8554
+rtpAddress: :8000
+rtcpAddress: :8001
+
+# protocolos que a gente não usa
+rtmp: no
+hls: no
+webrtc: no
+srt: no
+moq: no   # sem isso o MediaMTX gera auto.key/auto.crt nesta pasta
+
+# só existe uma "sala": rtsp://IP:8554/aula
+# o professor publica (RECORD) e os alunos leem (PLAY)
+paths:
+  aula:

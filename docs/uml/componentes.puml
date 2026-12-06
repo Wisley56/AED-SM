@@ -1,0 +1,40 @@
+@startuml
+title EduStream - Componentes
+
+node "Computador do Professor" {
+  [Webcam\n(mfvideosrc)] as cam
+  [Microfone\n(wasapisrc)] as mic
+  component "edustream-tx" {
+    [Encoder H.264\n(x264enc)] as venc
+    [Encoder Opus\n(opusenc)] as aenc
+    [Preview OpenCV] as prev
+    [rtspclientsink] as sink
+  }
+}
+
+node "Servidor" {
+  [MediaMTX\n(porta 8554)] as mtx
+}
+
+node "Computador do Aluno" {
+  component "edustream-rx" {
+    [rtspsrc\n(jitter buffer)] as src
+    [Decoder H.264\n(avdec_h264)] as vdec
+    [Decoder Opus\n(opusdec)] as adec
+    [Janela OpenCV] as tela
+  }
+  [Alto-falante\n(autoaudiosink)] as som
+}
+
+cam --> venc
+cam --> prev
+mic --> aenc
+venc --> sink
+aenc --> sink
+sink --> mtx : RTSP RECORD\n+ RTP
+mtx --> src : RTSP PLAY\n+ RTP
+src --> vdec
+src --> adec
+vdec --> tela
+adec --> som
+@enduml

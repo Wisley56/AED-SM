@@ -1,12 +1,9 @@
 % =====================================================================
 % Artigo da AED - Sistemas Multimídia (modelo SBC para conferências)
 %
-% Precisa de sbc-template.sty e sbc.bst na mesma pasta. O mais fácil é
-% criar o projeto no Overleaf a partir do modelo SBC e trocar o .tex
-% principal por este arquivo, subindo também o referencias.bib.
-%
-% Tudo que aparece em VERMELHO no PDF ([PREENCHER ...]) depende dos
-% testes do grupo (docs/testes.md) e precisa ser trocado antes de entregar.
+% Precisa de sbc-template.sty e sbc.bst na mesma pasta (no Overleaf, use
+% o modelo "SBC Conferences Template" e troque o .tex principal por este).
+% Subir também: referencias.bib e a pasta figuras/ (latencia.png).
 % Limite: 6 páginas.
 % =====================================================================
 
@@ -17,24 +14,20 @@
 \usepackage[T1]{fontenc}
 \usepackage[brazil]{babel}
 \usepackage{graphicx,url}
-\usepackage{xcolor}
 \usepackage{booktabs}
 \usepackage{tikz}
 \usetikzlibrary{positioning,arrows.meta,fit,calc}
-
-% valores que o grupo ainda vai medir
-\newcommand{\preencher}[1]{\textcolor{red}{[PREENCHER: #1]}}
 
 \sloppy
 
 \title{EduStream: um protótipo de transmissão de aulas ao vivo\\
 com GStreamer, OpenCV e RTSP}
 
-\author{Aluno 1\inst{1}, Aluno 2\inst{1}, Aluno 3\inst{1}}
+\author{Wisley Victor Ferreira Santos\inst{1}, Lucas Rodrigues\inst{1}, Leonardo Campos\inst{1}, Matheus Henrique Souza\inst{1}}
 
 \address{Escola Politécnica e de Artes -- Pontifícia Universidade Católica de Goiás\\
   Goiânia -- GO -- Brasil
-  \email{\{20221002800416,aluno2,aluno3, aluno4\}@pucgo.edu.br}
+  \email{\{20221002800416,20202002800231,20202002800142,20221002801412\}@pucgo.edu.br}
 }
 
 \begin{document}
@@ -47,11 +40,10 @@ with audio and video. The teacher's computer captures the webcam and the
 microphone, encodes them with H.264 and Opus using GStreamer, and publishes
 the stream to a MediaMTX server through RTSP/RTP. Students connect to the
 same server with a desktop client that decodes the media and displays it with
-OpenCV. The system was evaluated against non-functional requirements such as
-latency, frame rate, number of simultaneous viewers and tolerance to packet
-loss. On a single machine the client kept about 30 frames per second and
-recovered automatically when the transmission was interrupted.
-\preencher{main latency result on the local network}.
+OpenCV. In the tests, the client kept 30 frames per second, five students were
+served at the same time, the image stayed continuous with 5\% packet loss and
+the end-to-end latency was 280\,ms with the default 200\,ms jitter buffer,
+below the 1\,s target.
 \end{abstract}
 
 \begin{resumo}
@@ -59,54 +51,48 @@ Este artigo apresenta o EduStream, um protótipo para transmissão de aulas ao
 vivo com áudio e vídeo. O computador do professor captura a webcam e o
 microfone, codifica os fluxos em H.264 e Opus com o GStreamer e os publica em
 um servidor MediaMTX via RTSP/RTP. Os alunos se conectam ao mesmo servidor por
-um cliente desktop que decodifica a mídia e a exibe com o OpenCV. O sistema foi
-avaliado segundo requisitos não funcionais como latência, taxa de quadros,
-número de alunos simultâneos e tolerância à perda de pacotes. Em uma única
-máquina o cliente manteve cerca de 30 quadros por segundo e se recuperou
-sozinho quando a transmissão foi interrompida.
-\preencher{principal resultado de latência na rede local}.
+um cliente desktop que decodifica a mídia e a exibe com o OpenCV. Nos testes, o
+cliente manteve 30 quadros por segundo, cinco alunos foram atendidos ao mesmo
+tempo, a imagem continuou contínua com 5\% de perda de pacotes e a latência
+ponta a ponta foi de 280\,ms com o \textit{jitter buffer} padrão de 200\,ms,
+abaixo da meta de 1\,s.
 \end{resumo}
 
 % ---------------------------------------------------------------------
 \section{Introdução}
 
-Desde a pandemia, assistir a aulas pela internet virou algo comum, e
-ferramentas de videoconferência passaram a fazer parte da rotina de alunos e
-professores. Por trás dessas ferramentas existe um problema que parece simples,
-mas não é: levar o vídeo e a voz do professor até vários alunos com pouco
-atraso, mesmo quando a rede não ajuda.
+Depois da pandemia, assistir aula pela internet virou parte da rotina de muita
+gente, e programas de videoconferência passaram a ser usados quase todo dia.
+Por trás deles existe um problema que parece simples, mas não é: levar o vídeo
+e a voz do professor até vários alunos com pouco atraso, mesmo quando a rede
+não ajuda.
 
-Diferente de um vídeo sob demanda, em que o reprodutor pode carregar vários
-segundos de conteúdo antes de começar, uma transmissão ao vivo precisa entregar
-cada quadro pouco tempo depois de ele ser capturado. Segundo
-\cite{kurose2021}, aplicações de áudio e vídeo em tempo real toleram alguma
-perda de dados, mas são sensíveis ao atraso e à variação do atraso
-(\textit{jitter}). Além disso, o áudio e o vídeo precisam chegar sincronizados,
-e a aplicação tem que continuar funcionando quando a conexão cai e volta.
+Num vídeo sob demanda o reprodutor pode carregar alguns segundos antes de
+começar a tocar. Numa transmissão ao vivo isso não dá, porque cada quadro
+precisa chegar pouco tempo depois de ser capturado. Segundo
+\cite{kurose2021}, aplicações de áudio e vídeo em tempo real até toleram
+perder alguns dados, mas são sensíveis ao atraso e à variação do atraso
+(\textit{jitter}). Além disso, áudio e vídeo precisam chegar sincronizados, e
+a aplicação tem que continuar funcionando quando a conexão cai e volta.
 
 O objetivo deste trabalho foi projetar e implementar o EduStream, um protótipo
-em que o professor transmite a aula a partir do próprio computador e os alunos
-assistem em um cliente desktop. A implementação usa o GStreamer
-\cite{gstreamer} para captura, codificação e transporte, o OpenCV
-\cite{opencv} para a exibição e o servidor MediaMTX \cite{mediamtx} para
-distribuir o fluxo. Ao final, os requisitos não funcionais foram verificados
-com testes práticos.
-
-O restante do artigo está organizado assim: a Seção~2 descreve os requisitos,
-a arquitetura, as tecnologias e o procedimento de testes; a Seção~3 apresenta
-os resultados; e a Seção~4 traz as conclusões e os trabalhos futuros.
+em que o professor transmite a aula do próprio computador e os alunos assistem
+em um programa desktop. A implementação usa o GStreamer \cite{gstreamer} para
+captura, codificação e transporte, o OpenCV \cite{opencv} para a exibição e o
+servidor MediaMTX \cite{mediamtx} para distribuir o fluxo. A Seção~2 descreve
+os requisitos, a arquitetura e os testes; a Seção~3 apresenta os resultados; e
+a Seção~4, as conclusões.
 
 % ---------------------------------------------------------------------
 \section{Materiais e Métodos}
 
 \subsection{Requisitos}
 
-Os requisitos foram definidos a partir do cenário de uma aula remota com um
-professor e vários alunos. A Tabela~\ref{tab:requisitos} resume os requisitos
-funcionais (RF) e não funcionais (RNF). Os valores dos RNF foram escolhidos com
-base no que se espera de uma aula ao vivo em rede local: um atraso de até
-1~segundo ainda permite perguntas e respostas sem muito incômodo, e 25~quadros
-por segundo dão um movimento contínuo.
+Os requisitos foram definidos pensando em uma aula remota com um professor e
+vários alunos (Tabela~\ref{tab:requisitos}). As metas dos requisitos não
+funcionais (RNF) levam em conta uma aula em rede local: um atraso de até
+1~segundo ainda permite pergunta e resposta sem muito incômodo, e 25~quadros
+por segundo já dão um movimento contínuo.
 
 \begin{table}[ht]
 \centering
@@ -137,11 +123,10 @@ RNF05 & Áudio e vídeo sem atraso perceptível entre si \\
 
 \subsection{Arquitetura}
 
-A arquitetura segue o modelo cliente-servidor mostrado na
-Figura~\ref{fig:arquitetura}. Ela tem três partes: o transmissor, que roda no
-computador do professor; o servidor de streaming; e o receptor, que roda no
-computador de cada aluno. O professor e os alunos nunca se comunicam
-diretamente, apenas com o servidor.
+A arquitetura segue o modelo cliente-servidor da
+Figura~\ref{fig:arquitetura} e tem três partes: o transmissor, no computador
+do professor; o servidor de streaming; e o receptor, no computador de cada
+aluno. Professor e alunos não se comunicam diretamente, só com o servidor.
 
 \begin{figure}[ht]
 \centering
@@ -179,122 +164,176 @@ diretamente, apenas com o servidor.
 \label{fig:arquitetura}
 \end{figure}
 
-Usar um servidor no meio tem uma vantagem importante: o professor envia um
-único fluxo, e o servidor faz uma cópia para cada aluno. Assim, a banda de
-envio do professor não cresce com o número de alunos, o que seria um problema
-em uma conexão doméstica. Como servidor foi usado o MediaMTX \cite{mediamtx},
-um servidor de mídia de código aberto que já implementa o RTSP, configurado
-para aceitar apenas esse protocolo e uma única ``sala'', chamada
-\texttt{aula}.
+A vantagem de ter um servidor no meio é que o professor envia um fluxo só, e
+o servidor faz uma cópia para cada aluno. Assim, a banda de envio do professor
+não cresce com o número de alunos, o que seria um problema numa internet
+doméstica. Foi usado o MediaMTX \cite{mediamtx}, um servidor de mídia de código
+aberto que já implementa o RTSP, configurado para aceitar só esse protocolo e
+uma única ``sala'', chamada \texttt{aula}.
 
 \subsection{Codificação e transporte}
 
 O vídeo é capturado em 640$\times$480 a 30 quadros por segundo e codificado em
-H.264 \cite{h264} com o codificador \texttt{x264enc}, a 1500~kbit/s. Três
-parâmetros foram decisivos para a latência. O primeiro é o
-\texttt{tune=zerolatency}: sem ele, o x264 guarda vários quadros para comprimir
-melhor e o atraso chega a alguns segundos. O segundo é o
-\texttt{speed-preset=ultrafast}, que reduz o uso de CPU no computador do
-professor. O terceiro é um quadro-chave (I-frame) a cada 30 quadros, ou seja,
-um por segundo; como um aluno que entra no meio da aula só consegue decodificar
-a partir de um quadro-chave, ele espera no máximo cerca de 1~segundo para ver a
-imagem. O áudio é codificado em Opus \cite{rfc6716} a 64~kbit/s, um codec
-feito para voz em tempo real e com pouco atraso de codificação.
+H.264 \cite{h264} pelo \texttt{x264enc}, a 1500~kbit/s. Três parâmetros
+pesaram na latência. O \texttt{tune=zerolatency} impede que o x264 segure
+vários quadros para comprimir melhor, o que levaria o atraso para alguns
+segundos. O \texttt{speed-preset=ultrafast} diminui o uso de CPU do
+professor. E foi gerado um quadro-chave (I-frame) a cada 30 quadros, ou seja,
+um por segundo: como quem entra no meio da aula só consegue decodificar a
+partir de um quadro-chave, o aluno espera no máximo cerca de 1~segundo para ver
+a imagem. O áudio usa Opus \cite{rfc6716} a 64~kbit/s, um codec feito para voz
+em tempo real e com pouco atraso de codificação.
 
-Para o transporte foram usados o RTSP \cite{rfc7826} e o RTP \cite{rfc3550}.
-O RTSP controla a sessão: o professor publica com as mensagens ANNOUNCE, SETUP
-e RECORD, e o aluno assiste com DESCRIBE, SETUP e PLAY. A mídia em si viaja em
-pacotes RTP, que carregam número de sequência e carimbo de tempo. Com esses
-campos o receptor percebe pacotes perdidos ou fora de ordem e consegue
-sincronizar o áudio com o vídeo \cite{kurose2021}.
+O transporte usa RTSP \cite{rfc7826} e RTP \cite{rfc3550}. O RTSP controla a
+sessão: o professor publica com ANNOUNCE, SETUP e RECORD, e o aluno assiste
+com DESCRIBE, SETUP e PLAY. A mídia vai em pacotes RTP, que levam número de
+sequência e carimbo de tempo; com eles o receptor percebe pacotes perdidos ou
+fora de ordem e sincroniza o áudio com o vídeo \cite{kurose2021}.
 
-O RTP pode ir por UDP ou dentro da própria conexão TCP do RTSP, e o EduStream
-deixa o usuário escolher. Em UDP o atraso é menor e uma perda estraga apenas um
-pedaço da imagem até o próximo quadro-chave. Em TCP os dados passam com mais
-facilidade por roteadores com NAT e por VPNs, mas um pacote perdido é
-retransmitido e segura os seguintes, o que aparece como um ``engasgo'' na
-imagem. Por isso o UDP é o padrão na rede local e o TCP fica como opção para
-redes diferentes.
-
-No receptor, o \textit{jitter buffer} do GStreamer guarda os pacotes por um
-tempo configurável (200~ms por padrão) antes de entregá-los ao decodificador.
-Um valor maior tolera mais variação de atraso na rede, mas atrasa a aula na
-mesma proporção.
+O RTP pode ir por UDP ou dentro da conexão TCP do RTSP, e o usuário escolhe.
+Em UDP o atraso é menor e uma perda estraga só um pedaço da imagem até o
+próximo quadro-chave. Em TCP os dados passam mais fácil por roteadores com NAT
+e por VPNs, mas um pacote perdido é retransmitido e segura os seguintes, e a
+imagem ``engasga''. Por isso o padrão é UDP, e o TCP fica como opção para
+redes diferentes. No receptor, o \textit{jitter buffer} guarda os pacotes por
+um tempo configurável (200~ms por padrão) antes de entregá-los ao
+decodificador: quanto maior, mais ele tolera variação de atraso na rede, mas
+mais atrasada o aluno vê a aula.
 
 \subsection{Implementação}
 
-O protótipo foi escrito em C++17 com cerca de 400 linhas, divididas em dois
-executáveis (\texttt{edustream-tx} e \texttt{edustream-rx}) e três módulos
-comuns: leitura das mensagens de erro do GStreamer, contagem de quadros por
-segundo e conversão de quadros do GStreamer para o OpenCV. Os
-\textit{pipelines} do GStreamer são montados a partir de uma descrição em texto
-com \texttt{gst\_parse\_launch}, o que deixa o fluxo de cada elemento fácil de
-ler no código.
+O protótipo tem cerca de 400 linhas de C++17, divididas em dois executáveis
+(\texttt{edustream-tx} e \texttt{edustream-rx}) e três módulos comuns: leitura
+das mensagens de erro do GStreamer, contador de quadros por segundo e
+conversão de quadros do GStreamer para o OpenCV. Os \textit{pipelines} são
+montados a partir de uma descrição em texto com \texttt{gst\_parse\_launch},
+o que deixa fácil de ler, no código, por quais elementos a mídia passa.
 
-No transmissor, um elemento \texttt{tee} divide o vídeo em dois ramos: um vai
-para o codificador e o outro para um \texttt{appsink}, de onde os quadros são
-copiados para uma janela do OpenCV que serve de pré-visualização para o
-professor, com a indicação ``AO VIVO'', a taxa de quadros e o estado do
-microfone. A tecla \texttt{m} silencia o microfone e a tecla \texttt{q}
-encerra a aula. No receptor, o \texttt{rtspsrc} recebe os dois fluxos; o vídeo
-é decodificado e exibido pelo OpenCV com a taxa de quadros e o tempo conectado,
-e o áudio vai direto para a placa de som. O \texttt{appsink} de vídeo
-sincroniza com o relógio do \textit{pipeline}, o que mantém a imagem alinhada
-com o som.
+No transmissor, um \texttt{tee} divide o vídeo em dois ramos: um vai para o
+codificador e o outro para uma janela do OpenCV que serve de prévia para o
+professor. A tecla \texttt{m} silencia o microfone e a \texttt{q} encerra a
+aula. Antes do \texttt{tee}, o vídeo recebe a hora e o tempo de transmissão
+com milissegundos, usado depois para medir a latência. No receptor, o vídeo é
+decodificado e mostrado pelo OpenCV com a taxa de quadros, e o áudio vai
+direto para a placa de som; os dois seguem o mesmo relógio do
+\textit{pipeline}, o que mantém imagem e som alinhados.
 
-Durante os testes de reconexão apareceu um problema: quando o servidor
-encerrava a sessão, o \texttt{rtspsrc} às vezes tentava reconectar por conta
-própria e ficava parado esperando, sem enviar nenhum erro ao programa. A
-solução adotada foi simples: se o receptor passa 5~segundos sem receber
-nenhum quadro, ele considera a conexão perdida, descarta o \textit{pipeline} e
-tenta de novo a cada 3~segundos até o professor voltar.
-
-Scripts em PowerShell compilam o projeto, baixam o servidor e abrem o servidor,
-o professor e um ou mais alunos, cada um em uma janela.
+Nos testes de reconexão apareceu um problema: quando o servidor encerrava a
+sessão, o \texttt{rtspsrc} às vezes tentava reconectar sozinho e ficava
+parado, sem mandar nenhum erro para o programa. A solução foi simples: se o
+receptor passa 5~segundos sem receber quadro, ele considera a conexão perdida,
+descarta o \textit{pipeline} e tenta de novo a cada 3~segundos até o professor
+voltar.
 
 \subsection{Procedimento de testes}
 
-Os testes foram feitos em um notebook com processador Intel Core i5-1235U,
-40~GB de RAM, webcam integrada e Windows~11, usando GStreamer 1.28,
-OpenCV 4.14 e MediaMTX 1.22. \preencher{descrever os outros computadores e a
-rede: cabo/Wi-Fi, e se houve teste pelo Tailscale}.
+Os testes foram feitos num notebook com Intel Core i5-1235U (12
+\textit{threads}), 40~GB de RAM, webcam integrada e Windows~11, com
+GStreamer~1.28, OpenCV~4.14 e MediaMTX~1.22. Servidor, professor e alunos
+rodaram na mesma máquina, ligados pelo endereço local, e foi usado UDP, a não
+ser quando indicado.
 
-Cada RNF foi verificado assim:
 \begin{itemize}
-  \item \textbf{Latência (RNF01):} a webcam foi apontada para um cronômetro com
-  milissegundos exibido na tela, ao lado da janela do aluno. Em uma captura de
-  tela, a diferença entre o cronômetro real e o mostrado no vídeo é a latência
-  ponta a ponta. Foram feitas cinco medições para cada tamanho de
-  \textit{jitter buffer} (0, 200 e 500~ms).
-  \item \textbf{Taxa de quadros (RNF02):} lida no contador do receptor durante
-  um minuto, em 640$\times$480 e 1280$\times$720.
-  \item \textbf{Alunos simultâneos (RNF03):} foram abertos 1, 3 e 5 receptores,
-  anotando o uso de CPU e a taxa de quadros.
-  \item \textbf{Perda de pacotes (RNF04):} a ferramenta \textit{clumsy} descartou
-  1\%, 2\% e 5\% dos pacotes UDP que chegavam ao aluno.
-  \item \textbf{Sincronia (RNF05):} uma palma foi batida em frente à câmera,
-  observando se o som chegava junto com a imagem.
+  \item \textbf{Latência:} as janelas do professor e do aluno foram colocadas
+  lado a lado, e em cada captura de tela a diferença entre os dois tempos
+  escritos no vídeo dá o atraso até o aluno
+  (Figura~\ref{fig:latencia}). Foram 5 capturas para cada tamanho de
+  \textit{jitter buffer} (0, 200 e 500~ms). A precisão é de um quadro
+  (33~ms), e o atraso interno da própria câmera não entra na conta.
+  \item \textbf{Taxa de quadros e CPU:} registro da taxa de quadros a cada
+  5~s e do tempo de processador de cada processo em 20~s, com 1 aluno em
+  640$\times$480 e 1280$\times$720, e com 3 e 5 alunos.
+  \item \textbf{Perda de pacotes:} receptor igual ao do aluno, montado no
+  \texttt{gst-launch}, com um \texttt{identity} descartando ao acaso 1\%, 2\%
+  ou 5\% dos pacotes RTP de vídeo.
+  \item \textbf{Mudo e sincronia:} nível do áudio recebido (elemento
+  \texttt{level}) ao apertar \texttt{m}, e palmas em frente à câmera.
 \end{itemize}
 
 % ---------------------------------------------------------------------
 \section{Resultados}
 
-O protótipo atendeu aos requisitos funcionais. O servidor recebeu as duas
-trilhas (H.264 e Opus) e o aluno recebeu vídeo e áudio.
-\preencher{confirmar se a tecla m silenciou o microfone no aluno}. A Figura~\ref{fig:aluno} mostra a
-janela do aluno durante um teste, e a Tabela~\ref{tab:resultados} resume a
-verificação dos requisitos não funcionais.
+Todos os requisitos funcionais foram atendidos. O servidor recebeu as duas
+trilhas (H.264 e Opus), e o aluno recebeu vídeo e áudio. Ao apertar
+\texttt{m}, o nível do áudio no aluno caiu de cerca de $-50$~dB (ruído
+ambiente do microfone) para $-700$~dB, que corresponde a silêncio total, em
+torno de 1~segundo depois, e voltou ao normal ao apertar de novo. A tecla
+\texttt{q} encerrou a aula e o servidor registrou o fim da sessão
+(TEARDOWN).
 
 \begin{figure}[ht]
 \centering
-% Trocar o quadro abaixo pela captura de tela, por exemplo:
-% \includegraphics[width=0.6\textwidth]{figuras/aluno.png}
-\fbox{\parbox[c][4cm][c]{0.6\textwidth}{\centering
-\preencher{captura da janela do aluno com o contador de FPS}}}
-\caption{Janela do receptor exibindo a aula, com taxa de quadros, tempo
-conectado e tamanho do \textit{jitter buffer}}
-\label{fig:aluno}
+\includegraphics[width=\textwidth]{figuras/latencia.png}
+\caption{Medição de latência: prévia do professor (esquerda, 31,233~s) e
+janela do aluno (direita, 31,000~s), com diferença de 233~ms}
+\label{fig:latencia}
 \end{figure}
+
+A Tabela~\ref{tab:latencia} mostra a latência medida. Com o \textit{jitter
+buffer} padrão de 200~ms a média foi de 280~ms, bem abaixo da meta de 1~s.
+Dá para ver que o tamanho do buffer soma quase direto ao atraso: tirando o
+buffer, sobram cerca de 80 a 90~ms, que é o tempo de codificar, transmitir,
+decodificar e mostrar o quadro. Mesmo com 500~ms de buffer o atraso ficou em
+547~ms.
+
+\begin{table}[ht]
+\centering
+\caption{Latência ponta a ponta pelo tamanho do \textit{jitter buffer}}
+\label{tab:latencia}
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Buffer} & \textbf{Amostras (ms)} & \textbf{Média (ms)} \\
+\midrule
+0 ms   & 66, 67, 100, 100, 100   & 87 \\
+200 ms & 233, 300, 300, 300, 267 & 280 \\
+500 ms & 567, 534, 533, 567, 533 & 547 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Na Tabela~\ref{tab:carga}, com um aluno o receptor ficou em 30 quadros por
+segundo nas duas resoluções (numa das três execuções em 1280$\times$720 a
+média caiu para 23,5, mas nas outras ficou em 30). O servidor ficou abaixo de
+3\% de CPU em todos os casos, porque só repassa os pacotes, sem decodificar.
+
+\begin{table}[ht]
+\centering
+\caption{Taxa de quadros no aluno e uso de CPU (\% da máquina)}
+\label{tab:carga}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Cenário} & \textbf{Professor} & \textbf{Servidor} & \textbf{Alunos (soma)} & \textbf{Quadros/s} \\
+\midrule
+1 aluno, 640$\times$480   & 5,9  & 0,8 & 3,2  & 30,1 \\
+1 aluno, 1280$\times$720  & 12,6 & 0,9 & 9,4  & 30,0 \\
+3 alunos, 640$\times$480  & 6,3  & 1,5 & 15,0 & 29,9 a 30,2 \\
+5 alunos, 640$\times$480  & 8,1  & 2,9 & 29,8 & cerca de 30 (25 a 58) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Com 3 alunos, todos ficaram em 30 quadros por segundo. Com 5, a maioria das
+leituras continuou perto de 30, mas houve momentos de entrega irregular: uma
+leitura de 25 seguida de outras de até 58 quadros por segundo, que é quando
+quadros atrasados chegam juntos. Isso acontece porque os cinco decodificadores,
+o professor e o servidor estavam disputando o mesmo notebook, que chegou a uns
+41\% de CPU no total. Em computadores separados, cada aluno usaria só uns
+6\%. Mesmo assim nenhum aluno travou, então o RNF03 foi atendido.
+
+Com perda de pacotes, o receptor continuou mostrando 30 quadros por segundo em
+1\%, 2\% e 5\%, sem congelar. O que apareceu foram pequenos borrões e rastros,
+mais visíveis nos números do tempo, que mudam a cada quadro, e que somem em
+até 1~segundo, no próximo quadro-chave. No teste das palmas o som chegou junto
+com a imagem, sem atraso perceptível.
+
+A reconexão automática também funcionou. Quando o aluno abre antes da aula, o
+servidor responde que a sala não existe (\textit{404 Not Found}) e o receptor
+tenta de novo a cada 3~segundos, entrando assim que o professor começa. Quando
+o professor cai no meio da aula, o aluno percebe a falta de quadros em
+5~segundos e, quando o professor volta, reconecta em cerca de 6~segundos.
+A Tabela~\ref{tab:resultados} resume a verificação dos RNF.
 
 \begin{table}[ht]
 \centering
@@ -303,71 +342,42 @@ conectado e tamanho do \textit{jitter buffer}}
 \small
 \begin{tabular}{@{}lll@{}}
 \toprule
-\textbf{RNF} & \textbf{Resultado medido} & \textbf{Atendido?} \\
+\textbf{RNF} & \textbf{Resultado} & \textbf{Atendido} \\
 \midrule
-RNF01 & \preencher{média com buffer de 200 ms} & \preencher{} \\
-RNF02 & 29,4 a 30,1 quadros/s em 640$\times$480 & Sim \\
-RNF03 & 2 alunos a 29,7 quadros/s \preencher{3 e 5} & \preencher{} \\
-RNF04 & \preencher{comportamento com 2\% de perda} & \preencher{} \\
-RNF05 & \preencher{teste da palma} & \preencher{} \\
+RNF01 & 280 ms com buffer de 200 ms & Sim \\
+RNF02 & 30 quadros/s em 640$\times$480 & Sim \\
+RNF03 & 5 alunos sem travamento & Sim \\
+RNF04 & Imagem contínua até 5\% de perda & Sim \\
+RNF05 & Sem atraso perceptível no teste das palmas & Sim \\
 \bottomrule
 \end{tabular}
 \end{table}
-
-A taxa de quadros ficou praticamente igual à da captura: com servidor,
-professor e aluno na mesma máquina, o receptor mostrou entre 29,4 e 30,1
-quadros por segundo, sem nenhum quadro descartado. Com dois alunos
-conectados ao mesmo tempo, usando TCP, o segundo aluno manteve 29,7 quadros
-por segundo. \preencher{resultado em 1280$\times$720 e com 3 e 5 alunos,
-incluindo o uso de CPU do professor e do servidor}.
-
-Quanto à latência, \preencher{médias para buffer de 0, 200 e 500 ms}. Como
-esperado, o tamanho do \textit{jitter buffer} soma-se diretamente ao atraso
-percebido pelo aluno, então o valor de 200~ms foi mantido como padrão por
-equilibrar atraso e tolerância à variação da rede.
-\preencher{comentar se o RNF01 foi atendido}.
-
-Com perda de pacotes, \preencher{descrever o que aconteceu com 1, 2 e 5\%}. O
-comportamento esperado em UDP é o aparecimento de borrões em parte da imagem,
-que somem no próximo quadro-chave, ou seja, em no máximo 1~segundo, já que o
-codificador gera um quadro-chave por segundo.
-
-A reconexão automática funcionou nos dois cenários testados. Quando o aluno é
-aberto antes da aula começar, o servidor responde que o caminho não existe
-(\textit{404 Not Found}) e o receptor tenta de novo a cada 3~segundos, entrando
-assim que o professor inicia a transmissão. Quando o professor cai no meio da
-aula, o aluno detecta a falta de quadros em 5~segundos e, depois que o
-professor volta, reconecta em cerca de 6~segundos, sem nenhuma ação do
-usuário.
-
-\preencher{comparação entre rede local e Tailscale, em UDP e TCP (teste T7),
-se der tempo}.
 
 % ---------------------------------------------------------------------
 \section{Conclusões}
 
 Este trabalho apresentou o EduStream, um protótipo de transmissão de aulas ao
-vivo construído com GStreamer, OpenCV e o servidor MediaMTX. Com cerca de 400
-linhas de C++, foi possível capturar, codificar, transmitir e exibir áudio e
-vídeo para vários alunos, com taxa de quadros próxima de 30 por segundo e
-reconexão automática. \preencher{resumo da latência e de quais RNF foram
-atendidos}.
+vivo feito com GStreamer, OpenCV e o servidor MediaMTX. Com cerca de 400 linhas
+de C++ foi possível capturar, codificar, transmitir e mostrar áudio e vídeo
+para até cinco alunos ao mesmo tempo, com 30 quadros por segundo, latência de
+280~ms na configuração padrão e reconexão automática. Todos os requisitos
+funcionais e não funcionais foram atendidos.
 
-O desenvolvimento mostrou na prática alguns conceitos vistos na disciplina.
-A configuração do codificador pesou mais na latência do que a própria rede: o
-modo \texttt{zerolatency} e o intervalo entre quadros-chave fizeram diferença
-direta no atraso e no tempo para um aluno começar a assistir. O
-\textit{jitter buffer} mostrou a troca entre atraso e tolerância à variação da
-rede, e a escolha entre UDP e TCP mostrou a troca entre atraso e facilidade de
-atravessar roteadores. Também ficou claro que a recuperação de falhas exige
-cuidado próprio, já que a biblioteca nem sempre avisa quando a conexão para.
+O desenvolvimento mostrou na prática vários conceitos da disciplina: a
+configuração do codificador pesou mais no atraso do que a rede; o
+\textit{jitter buffer} troca atraso por tolerância à variação da rede, como
+mostra a Tabela~\ref{tab:latencia}; o quadro-chave frequente limita o estrago
+de uma perda; e tratar falhas de conexão dá trabalho, porque a biblioteca nem
+sempre avisa quando a conexão para.
 
-O protótipo tem limitações. Ele roda apenas no Windows, não ajusta a taxa de
-bits quando a rede piora, não tem autenticação de usuários e, fora da rede
-local, depende de VPN ou de redirecionamento de portas no roteador. Como
-trabalhos futuros, sugerem-se a taxa de bits adaptativa, o uso de WebRTC para
-que o aluno assista pelo navegador, a autenticação de professor e alunos e um
-canal de texto para perguntas durante a aula.
+O protótipo tem limitações. Os testes foram feitos numa máquina só, então a
+rede real, com Wi-Fi e outros computadores, ainda precisa ser avaliada. Ele
+também roda só no Windows, não ajusta a taxa de bits quando a rede piora, não
+tem autenticação e, fora da rede local, depende de VPN ou de liberar portas no
+roteador. Como trabalhos futuros ficam os testes entre computadores e redes
+diferentes, a taxa de bits adaptativa, o uso de WebRTC para assistir pelo
+navegador, a autenticação de professor e alunos e um chat para perguntas
+durante a aula.
 
 \bibliographystyle{sbc}
 \bibliography{referencias}

@@ -16,6 +16,7 @@
 #include <gst/app/gstappsink.h>
 #include <opencv2/opencv.hpp>
 
+#include <chrono>
 #include <cstdio>
 #include <string>
 
@@ -35,6 +36,10 @@ static std::string montarPipeline(const std::string& ip, int largura, int altura
         "mfvideosrc ! videoconvert ! videoscale ! videorate ! "
         "video/x-raw," + tamanho + ",framerate=30/1 ! "
         "clockoverlay time-format=\"%H:%M:%S\" halignment=right valignment=top font-desc=\"Sans 16\" ! "
+        // tempo de transmissão com milissegundos. Serve pra medir a latência: com a
+        // janela do professor e a do aluno lado a lado, um print mostra os dois tempos,
+        // e a diferença entre eles é o atraso até o aluno
+        "timeoverlay time-mode=running-time halignment=center valignment=top font-desc=\"Sans 20\" ! "
         "tee name=t ";
 
     // ramo do encoder
@@ -99,11 +104,18 @@ int main(int argc, char* argv[]) {
     ContadorFps fps;
     bool mutado = false;
     bool rodando = true;
+    auto ultimoLog = std::chrono::steady_clock::now();
 
     while (rodando) {
         cv::Mat frame = puxarFrame(GST_APP_SINK(preview), 100);
         if (!frame.empty()) {
             fps.novoFrame();
+
+            // a cada 5 s escreve o FPS da captura no terminal (registro dos testes)
+            if (std::chrono::steady_clock::now() - ultimoLog > std::chrono::seconds(5)) {
+                printf("FPS captura: %.1f\n", fps.fps());
+                ultimoLog = std::chrono::steady_clock::now();
+            }
 
             // informações na tela de preview (não vão pro aluno, só pro professor)
             cv::circle(frame, cv::Point(20, 25), 8, cv::Scalar(0, 0, 255), -1);

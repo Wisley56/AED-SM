@@ -1,95 +1,66 @@
 # EduStream — Testes dos requisitos
 
-Preencher as tabelas com os valores medidos. Anotar também a configuração usada:
+## Ambiente
+- Notebook Intel Core i5-1235U (12 threads), 40 GB RAM, webcam integrada, Windows 11.
+- GStreamer 1.28.9, OpenCV 4.14.0, MediaMTX 1.22.1.
+- Servidor, professor e alunos na mesma máquina (`127.0.0.1`), transporte UDP salvo indicação.
+- Data: 05/12/2026 (funcionais e reconexão) e 09/12/2026 (RNF).
 
-- PC do professor: ______ (CPU, RAM, webcam)
-- PC do aluno: ______
-- Rede: ______ (Wi-Fi / cabo, mesma máquina ou LAN)
-- Versões: GStreamer ______, OpenCV ______, MediaMTX ______
+## T1 — Requisitos funcionais
 
-## Testes preliminares já feitos (05/12/2026, mesmo PC)
-Rodados durante o desenvolvimento, servidor + professor + aluno no mesmo notebook (webcam integrada, Windows 11). Servem de referência; os testes oficiais abaixo devem ser repetidos pelo grupo.
-
-| O que | Resultado |
+| Item | Resultado |
 |---|---|
-| Servidor recebe as 2 trilhas | OK: log do MediaMTX "2 tracks (Opus, H264)" |
-| Vídeo no aluno, 640x480, UDP | ~30 fps (29,4–30,1), 0 frames descartados |
-| Áudio no aluno | OK (confirmado de ouvido) |
-| 2 alunos ao mesmo tempo, TCP | OK, ~29,7 fps no aluno |
-| Aluno aberto antes do professor | Fica tentando a cada 3 s (servidor responde 404) e entra quando a aula começa |
-| Professor cai e volta | Aluno detectou (5 s sem frame), reconectou ~6 s depois que o professor voltou |
-
-## T1 — Funcionamento básico (RF01–RF08)
-1. `iniciar.bat` (abre servidor, professor e aluno)
-2. Conferir vídeo e áudio; apertar `m` no professor e ver se o áudio some; apertar `q` e ver o aluno mostrar "Sem transmissao"; abrir o professor de novo (`.\iniciar.bat -Parte professor`) e ver o aluno voltar sozinho.
-3. Repetir com servidor + professor num PC e aluno em outro PC (`.\iniciar.bat -Parte aluno -Ip <IP do servidor>`).
-4. Repetir o passo 3 com `-Transporte tcp`.
-
-| Item | OK? | Observação |
-|------|-----|------------|
-| Vídeo chega | | |
-| Áudio chega | | |
-| Mute funciona | | |
-| Reconexão funciona | | |
-| Funciona em 2 PCs | | |
-| Funciona em TCP | | |
+| RF01 iniciar/encerrar | OK. Tecla `q` encerra; servidor registra `torn down` (TEARDOWN) |
+| RF02/RF03 captura e envio | OK. Servidor: "2 tracks (Opus, H264)" |
+| RF04 aluno conecta pelo IP | OK |
+| RF05 vários alunos | OK (até 5 testados) |
+| RF06 mudo | OK. Nível do áudio no aluno: ~−50 dB → −700 dB (silêncio) ~1 s após `m`; volta no segundo `m` |
+| RF07 reconexão | OK. Aluno aberto antes do professor: tenta a cada 3 s (404) e entra quando a aula começa. Professor cai: aluno detecta em 5 s e reconecta ~6 s após o professor voltar |
+| RF08 UDP/TCP | OK. 2 alunos em TCP a ~29,7 fps |
 
 ## T2 — Latência (RNF01)
-Método: abrir um cronômetro com milissegundos na tela (ex.: site de cronômetro online), apontar a webcam para ele e deixar a janela do aluno do lado. Tirar print da tela: a diferença entre o cronômetro "real" e o que aparece na janela do aluno é a latência ponta a ponta. Fazer 5 prints para cada configuração e tirar a média.
+**Método:** o transmissor escreve no vídeo o tempo de transmissão com milissegundos (`timeoverlay`). As janelas do professor (prévia) e do aluno ficam lado a lado e uma captura de tela mostra os dois tempos; a diferença é o atraso até o aluno. 5 capturas por configuração. Precisão de 1 quadro (~33 ms); o atraso interno da câmera não entra.
 
 | buffer (`latency`) | m1 | m2 | m3 | m4 | m5 | média (ms) |
 |---|---|---|---|---|---|---|
-| 0 ms | | | | | | |
-| 200 ms | | | | | | |
-| 500 ms | | | | | | |
+| 0 ms | 66 | 67 | 100 | 100 | 100 | **87** |
+| 200 ms (padrão) | 233 | 300 | 300 | 300 | 267 | **280** |
+| 500 ms | 567 | 534 | 533 | 567 | 533 | **547** |
 
-Obs.: a latência inclui captura da webcam, codificação, rede, jitter buffer, decodificação e a tela.
+Imagem de exemplo: `artigo/figuras/latencia.png` (31,233 s × 31,000 s = 233 ms).
 
-## T3 — FPS (RNF02)
-Rodar 1 minuto e anotar o FPS mostrado no receptor.
+## T3/T4 — Taxa de quadros, CPU e vários alunos (RNF02, RNF03)
+**Método:** os programas imprimem o FPS a cada 5 s; CPU = tempo de processador de cada processo em 20 s ÷ 12 threads (% da máquina toda).
 
-| Resolução | FPS no professor | FPS no aluno |
-|---|---|---|
-| 640x480 (`edustream-tx IP 640 480`) | | |
-| 1280x720 (`edustream-tx IP 1280 720`) | | |
+| Cenário | CPU professor | CPU servidor | CPU alunos (soma) | FPS captura | FPS por aluno |
+|---|---|---|---|---|---|
+| 1 aluno, 640x480 | 5,9% | 0,8% | 3,2% | 29,8 | 30,1 |
+| 1 aluno, 1280x720 | 12,6% | 0,9% | 9,4% | 30,1 | 30,0 |
+| 1 aluno, 1280x720 (repetição) | 13,2% | 0,9% | 6,8% | 30,2 | 30,0 |
+| 3 alunos, 640x480 | 6,3% | 1,5% | 15,0% | 30,3 | 29,9 / 30,0 / 30,2 |
+| 5 alunos, 640x480 | 8,1% | 2,9% | 29,8% | 29,0 | leituras entre 25 e 58 (maioria ~30) |
 
-## T4 — Vários alunos (RNF03)
-Abrir N receptores (`.\iniciar.bat -Parte aluno -Ip <IP> -Alunos N`, ou em PCs diferentes). Anotar CPU pelo Gerenciador de Tarefas.
-
-| Alunos | CPU tx | CPU MediaMTX | FPS do último aluno | Travou? |
-|---|---|---|---|---|
-| 1 | | | | |
-| 3 | | | | |
-| 5 | | | | |
+Observações:
+- Uma primeira execução em 1280x720 deu 23,5 fps no aluno; as duas seguintes, 30,0.
+- Com 5 alunos houve entrega irregular (quadros atrasados chegando em rajada) porque tudo rodava no mesmo notebook; nenhum aluno travou.
 
 ## T5 — Perda de pacotes (RNF04)
-Usar o clumsy (github.com/jagt/clumsy) no PC do aluno com o filtro `udp` e a opção *Drop*. Como o RTSP pode cair para TCP, conferir no log do MediaMTX que a sessão está em UDP.
+**Método:** receptor de teste igual ao do aluno no `gst-launch`, com `identity drop-probability=<p>` nos pacotes RTP de vídeo antes do `rtph264depay`.
 
-| Perda | O que aconteceu (artefatos, congelou, áudio picotou) |
-|---|---|
-| 1% | |
-| 2% | |
-| 5% | |
-
-Explicação esperada: um pacote perdido estraga o pedaço do frame até o próximo I-frame (a cada 1 s por causa do `key-int-max=30`), por isso aparecem "borrões" que somem sozinhos.
+| Perda | FPS (fpsdisplaysink) | Imagem |
+|---|---|---|
+| 0% | 29,7 | normal |
+| 1% | 30,1 | normal, borrões raros |
+| 2% | 30,0 | pequenos rastros/borrões, mais visíveis nos dígitos do tempo; sem congelar |
+| 5% | 29,9 | mais rastros nos dígitos; imagem contínua, sem congelar |
 
 ## T6 — Sincronia áudio/vídeo (RNF05)
-Bater palma na frente da câmera e observar no aluno se o som chega junto com a imagem. Repetir 3 vezes. Se possível, filmar a tela com o celular em câmera lenta.
+Palmas em frente à câmera, observando a janela do aluno com som: **som e imagem juntos, sem atraso perceptível**.
 
-| Tentativa | Percebeu atraso? |
-|---|---|
-| 1 | |
-| 2 | |
-| 3 | |
+## T7 — Redes diferentes pelo Tailscale (não realizado)
+Fica como próximo passo. Roteiro em [tailscale.md](tailscale.md).
 
-## T7 — Redes diferentes pelo Tailscale (RF08)
-Servidor + professor em uma casa, aluno em outra, ligados pelo Tailscale ([tailscale.md](tailscale.md)). Medir a latência do mesmo jeito do T2 (buffer 200 ms) e comparar com a rede local.
-
-| Rede | Transporte | Conectou? | Latência média (ms) | FPS | Observação (engasgos, borrões) |
+| Rede | Transporte | Conectou? | Latência média (ms) | FPS | Observação |
 |---|---|---|---|---|---|
-| Mesma rede local | UDP | | | | |
-| Mesma rede local | TCP | | | | |
 | Tailscale | UDP | | | | |
 | Tailscale | TCP | | | | |
-
-Anotar como cada PC estava conectado (cabo, Wi-Fi, 4G) e se o Tailscale indicou conexão direta ou via *relay* (`tailscale status` mostra `direct` ou `relay`).

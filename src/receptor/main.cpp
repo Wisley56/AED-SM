@@ -82,6 +82,7 @@ int main(int argc, char* argv[]) {
         ContadorFps fps;
         auto inicio = std::chrono::steady_clock::now();
         auto ultimoFrame = inicio;
+        auto ultimoLog = inicio;
         bool conectado = true;
 
         while (conectado && !sair) {
@@ -97,6 +98,12 @@ int main(int argc, char* argv[]) {
                 cv::rectangle(frame, cv::Point(0, frame.rows - 30), cv::Point(frame.cols, frame.rows), cv::Scalar(0, 0, 0), -1);
                 cv::putText(frame, texto, cv::Point(10, frame.rows - 10), cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(255, 255, 255), 1);
                 cv::imshow(JANELA, frame);
+            }
+
+            // a cada 5 s escreve o FPS no terminal (fica registrado pros testes)
+            if (std::chrono::steady_clock::now() - ultimoLog > std::chrono::seconds(5)) {
+                printf("FPS: %.1f\n", fps.fps());
+                ultimoLog = std::chrono::steady_clock::now();
             }
 
             int tecla = cv::waitKey(1);
